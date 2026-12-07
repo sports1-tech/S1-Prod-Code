@@ -748,6 +748,15 @@ button.metric.up-kpi.warn strong { color: #B45309; }
   background: #F8FAFC;
   border-radius: 12px;
   padding: 12px 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: none;
+}
+.fix-entered {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
 }
 .fix-card.is-done .fix-body { color: var(--muted); }
 .fix-check {
