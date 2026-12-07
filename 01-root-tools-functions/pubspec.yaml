@@ -1,0 +1,48 @@
+name: sportsone
+description: "sports1 - player rankings, matches, events and clubs for racket sports. Works as a website and mobile app."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  firebase_auth: ^6.5.6
+  firebase_core: ^4.12.1
+  firebase_database: ^12.4.6
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  go_router: ^16.0.0
+  google_fonts: ^6.2.1
+  google_sign_in: ^7.2.0
+  google_sign_in_web: ^1.1.0
+  google_identity_services_web: ^0.3.3
+  web: ^1.1.0
+  font_awesome_flutter: ^10.9.0
+  archive: ^4.0.7
+  audioplayers: ^6.5.0
+  firebase_analytics: ^12.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/sports1_logo.png
+    - assets/images/sports1_logo_on_dark.png
+    - assets/images/live_tournament_cover.webp
+    - assets/images/live_tournament_cover_wood.webp
+    - assets/images/live_tournament_shuttle_hero.webp
+    - assets/images/live_match_arena.webp
+    - assets/images/covers/
+    - assets/images/ads/ad_rackets.webp
+    - assets/images/ads/ad_shoes.webp
+    - assets/images/ads/ad_accessories.webp
+    - assets/images/home/
+    - assets/images/host/
+    - assets/sounds/point_win.wav

@@ -1,0 +1,36 @@
+# SportsOne — Netlify static host for Flutter web
+#
+# Netlify does not include the Flutter SDK. Build locally, then deploy
+# the output folder (no remote Flutter build):
+#
+#   flutter build web --release --pwa-strategy=none
+#   npx netlify deploy --prod --dir=build/web
+#
+# Or in the Netlify UI: Site → Deploys → drag & drop the `build/web` folder.
+# Do NOT drag the whole repo (that re-runs this file and fails without Flutter).
+
+[build]
+  publish = "."
+  # Intentionally empty — site is prebuilt Flutter web output.
+  command = "exit 0"
+
+# SPA fallback for go_router deep links
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/flutter_bootstrap.js"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/main.dart.js"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
