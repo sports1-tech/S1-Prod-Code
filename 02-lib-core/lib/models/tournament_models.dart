@@ -461,6 +461,10 @@ class Tournament {
   /// Play day / time per category, shown to participants.
   List<CategoryScheduleEntry> categorySchedule;
 
+  /// Categories starred on Draws & Fixtures.
+  /// When this list is not empty, "Participants by Category" shows only these.
+  List<LeaderboardCategory> fixtureStarredCategories;
+
   /// Last Auto Schedule setup saved by the organiser. Null until they save.
   AutoScheduleConfig? autoSchedule;
 
@@ -531,6 +535,7 @@ class Tournament {
     this.isFriendly = false,
     List<TournamentUmpire>? umpires,
     List<CategoryScheduleEntry>? categorySchedule,
+    List<LeaderboardCategory>? fixtureStarredCategories,
     this.autoSchedule,
     this.drawMode = DrawMode.random,
     this.cricket,
@@ -541,6 +546,9 @@ class Tournament {
                     LeaderboardCategory.classicOpen)),
         umpires = umpires ?? [],
         categorySchedule = categorySchedule ?? [],
+        fixtureStarredCategories = List<LeaderboardCategory>.from(
+          fixtureStarredCategories ?? const <LeaderboardCategory>[],
+        ),
         venueImageUrls = List<String>.from(venueImageUrls ?? const []);
 
   DateTime get effectiveRegistrationOpens =>

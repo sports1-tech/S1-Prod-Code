@@ -7,6 +7,25 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../utils/download_file.dart';
 
+const _categoryStar = Color(0xFFE8B31A);
+
+/// Chips under "Participants by Category".
+///
+/// An empty [starred] set shows every category. Any star limits the row to
+/// those categories, keeping [ordered].
+List<LeaderboardCategory> participantCategoryChips({
+  required List<LeaderboardCategory> ordered,
+  required Iterable<LeaderboardCategory> starred,
+}) {
+  final pins = starred.toSet();
+  final picked = <LeaderboardCategory>[
+    for (final category in ordered)
+      if (pins.contains(category)) category,
+  ];
+  if (picked.isEmpty) return List<LeaderboardCategory>.from(ordered);
+  return picked;
+}
+
 /// Draws & fixtures participant desk: category cards, search, and a paged list.
 class ParticipantCategoryGrid extends StatefulWidget {
   final Tournament tournament;
@@ -33,7 +52,6 @@ class ParticipantCategoryGrid extends StatefulWidget {
 
 class _ParticipantCategoryGridState extends State<ParticipantCategoryGrid> {
   static const _pageSize = 10;
-  static const _gold = Color(0xFFE8B31A);
 
   final _search = TextEditingController();
   String _query = '';
@@ -90,6 +108,25 @@ class _ParticipantCategoryGridState extends State<ParticipantCategoryGrid> {
     widget.onCategorySelected(category);
   }
 
+  void _toggleStar(LeaderboardCategory category) {
+    final tournament = widget.tournament;
+    final starred = tournament.fixtureStarredCategories.toSet();
+    if (!starred.remove(category)) starred.add(category);
+    final saved = AppState.instance.setFixtureStarredCategories(
+      tournament.id,
+      starred,
+    );
+    if (!saved) {
+      tournament.fixtureStarredCategories
+        ..clear()
+        ..addAll([
+          for (final candidate in tournament.categories)
+            if (starred.contains(candidate)) candidate,
+        ]);
+    }
+    setState(() {});
+  }
+
   void _export(List<Registration> rows, LeaderboardCategory category) {
     final lines = <String>[
       'No,Participant Name,Category',
@@ -121,9 +158,11 @@ class _ParticipantCategoryGridState extends State<ParticipantCategoryGrid> {
     final t = widget.tournament;
     final cats = _orderedCategories;
     final category = _selected;
-    final visibleCats = _filter == null || !cats.contains(_filter)
-        ? cats
-        : [_filter!];
+    final starred = t.fixtureStarredCategories.toSet();
+    final visibleCats = participantCategoryChips(
+      ordered: cats,
+      starred: starred,
+    );
     final all = state.confirmedRegistrationsForCategory(t.id, category);
     final shown = all.where(_matches).toList()
       ..sort(
@@ -255,46 +294,18 @@ class _ParticipantCategoryGridState extends State<ParticipantCategoryGrid> {
                 ),
                 const SizedBox(width: 14),
                 Expanded(
-                  child: DropdownButtonFormField<LeaderboardCategory?>(
-                    // ignore: deprecated_member_use
-                    value: visibleCats.contains(_filter) ? _filter : null,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: AppColors.divider),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: AppColors.divider),
-                      ),
-                    ),
-                    items: [
-                      const DropdownMenuItem<LeaderboardCategory?>(
-                        value: null,
-                        child: Text('All Categories'),
-                      ),
-                      for (final c in cats)
-                        DropdownMenuItem<LeaderboardCategory?>(
-                          value: c,
-                          child: Text(
-                            '${c.shortLabel} · ${c.label}',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: (c) {
+                  child: _CategoryDropdown(
+                    categories: cats,
+                    value: cats.contains(_filter) ? _filter : null,
+                    starred: starred,
+                    onSelected: (c) {
                       setState(() {
                         _filter = c;
                         _page = 0;
                       });
                       if (c != null) _select(c);
                     },
+                    onToggleStar: _toggleStar,
                   ),
                 ),
               ],
@@ -323,11 +334,12 @@ class _ParticipantCategoryGridState extends State<ParticipantCategoryGrid> {
                 for (final c in visibleCats)
                   _CategoryCard(
                     category: c,
-                    count: state
-                        .confirmedRegistrationsForCategory(t.id, c)
-                        .length,
+                    count:
+                        state.confirmedRegistrationsForCategory(t.id, c).length,
                     selected: c == category,
+                    starred: starred.contains(c),
                     onTap: () => _select(c),
+                    onToggleStar: () => _toggleStar(c),
                   ),
               ],
             ),
@@ -369,9 +381,8 @@ class _ParticipantCategoryGridState extends State<ParticipantCategoryGrid> {
                 ),
               );
               final csv = OutlinedButton.icon(
-                onPressed: shown.isEmpty
-                    ? null
-                    : () => _export(shown, category),
+                onPressed:
+                    shown.isEmpty ? null : () => _export(shown, category),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.court,
                   side: const BorderSide(color: AppColors.divider),
@@ -454,26 +465,221 @@ class _ParticipantCategoryGridState extends State<ParticipantCategoryGrid> {
   }
 }
 
+class _CategoryDropdown extends StatefulWidget {
+  final List<LeaderboardCategory> categories;
+  final LeaderboardCategory? value;
+  final Set<LeaderboardCategory> starred;
+  final ValueChanged<LeaderboardCategory?> onSelected;
+  final ValueChanged<LeaderboardCategory> onToggleStar;
+
+  const _CategoryDropdown({
+    required this.categories,
+    required this.value,
+    required this.starred,
+    required this.onSelected,
+    required this.onToggleStar,
+  });
+
+  @override
+  State<_CategoryDropdown> createState() => _CategoryDropdownState();
+}
+
+class _CategoryDropdownState extends State<_CategoryDropdown> {
+  final _menu = MenuController();
+
+  String get _label {
+    final value = widget.value;
+    if (value == null) return 'All Categories';
+    return '${value.shortLabel} · ${value.label}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return MenuAnchor(
+          controller: _menu,
+          crossAxisUnconstrained: false,
+          style: MenuStyle(
+            backgroundColor: const WidgetStatePropertyAll(Colors.white),
+            surfaceTintColor: const WidgetStatePropertyAll(Colors.white),
+            elevation: const WidgetStatePropertyAll(8),
+            minimumSize: WidgetStatePropertyAll(Size(width, 0)),
+            maximumSize: WidgetStatePropertyAll(Size(width, 320)),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(vertical: 6),
+            ),
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: const BorderSide(color: AppColors.divider),
+              ),
+            ),
+          ),
+          menuChildren: [
+            _menuRow(
+              label: 'All Categories',
+              selected: widget.value == null,
+              onTap: () {
+                _menu.close();
+                widget.onSelected(null);
+              },
+            ),
+            for (final category in widget.categories)
+              _menuRow(
+                label: '${category.shortLabel} · ${category.label}',
+                selected: widget.value == category,
+                starred: widget.starred.contains(category),
+                onTap: () {
+                  _menu.close();
+                  widget.onSelected(category);
+                },
+                onToggleStar: () => widget.onToggleStar(category),
+              ),
+          ],
+          builder: (context, controller, child) {
+            return Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  if (controller.isOpen) {
+                    controller.close();
+                  } else {
+                    controller.open();
+                  }
+                },
+                child: InputDecorator(
+                  isFocused: controller.isOpen,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: AppColors.divider),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: AppColors.divider),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: AppColors.court),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _label,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        controller.isOpen
+                            ? Icons.arrow_drop_up
+                            : Icons.arrow_drop_down,
+                        color: AppColors.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _menuRow({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+    bool starred = false,
+    VoidCallback? onToggleStar,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      child: Row(
+        children: [
+          Expanded(
+            child: Material(
+              color: selected
+                  ? AppColors.court.withValues(alpha: 0.08)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 10,
+                  ),
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (onToggleStar != null)
+            IconButton(
+              tooltip: starred
+                  ? 'Remove from Participants by Category'
+                  : 'Show under Participants by Category',
+              visualDensity: VisualDensity.compact,
+              onPressed: onToggleStar,
+              icon: Icon(
+                starred ? Icons.star_rounded : Icons.star_border_rounded,
+                size: 20,
+                color: starred ? _categoryStar : AppColors.textSecondary,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CategoryCard extends StatelessWidget {
   final LeaderboardCategory category;
   final int count;
   final bool selected;
+  final bool starred;
   final VoidCallback onTap;
+  final VoidCallback onToggleStar;
 
   const _CategoryCard({
     required this.category,
     required this.count,
     required this.selected,
+    required this.starred,
     required this.onTap,
+    required this.onToggleStar,
   });
 
   @override
   Widget build(BuildContext context) {
     final tone = selected ? AppColors.court : AppColors.textPrimary;
     return Material(
-      color: selected
-          ? AppColors.court.withValues(alpha: 0.1)
-          : Colors.white,
+      color: selected ? AppColors.court.withValues(alpha: 0.1) : Colors.white,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
@@ -494,12 +700,24 @@ class _CategoryCard extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    Icons.star_rounded,
-                    size: 18,
-                    color: _ParticipantCategoryGridState._gold,
+                  IconButton(
+                    tooltip: starred
+                        ? 'Remove from Participants by Category'
+                        : 'Show under Participants by Category',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 28,
+                      minHeight: 28,
+                    ),
+                    onPressed: onToggleStar,
+                    icon: Icon(
+                      starred ? Icons.star_rounded : Icons.star_border_rounded,
+                      size: 18,
+                      color: starred ? _categoryStar : AppColors.textSecondary,
+                    ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                   Text(
                     category.shortLabel,
                     style: TextStyle(
@@ -516,9 +734,7 @@ class _CategoryCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: selected
-                      ? AppColors.court
-                      : AppColors.textSecondary,
+                  color: selected ? AppColors.court : AppColors.textSecondary,
                 ),
               ),
             ],

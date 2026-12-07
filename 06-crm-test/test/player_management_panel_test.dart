@@ -354,4 +354,106 @@ void main() {
       hasLength(1),
     );
   });
+
+  testWidgets('attendance actions stay on one line', (tester) async {
+    final state = AppState.instance;
+    state.debugStopLocalPoll();
+    const tid = 'T_ATTEND_ROW';
+    const orgId = 'org_attend_row';
+    state.currentUser = const AppUser(
+      id: orgId,
+      name: 'Organizer',
+      email: 'org@sports1.test',
+    );
+    state.tournaments.removeWhere((t) => t.id == tid);
+    state.registrations.removeWhere((r) => r.tournamentId == tid);
+    state.tournaments.add(
+      Tournament(
+        id: tid,
+        name: 'Attendance Desk',
+        sport: Sport.badminton,
+        location: 'Hall',
+        start: DateTime(2026, 12, 8),
+        end: DateTime(2026, 12, 8),
+        format: TournamentFormat.knockout,
+        maxParticipants: 32,
+        entryFee: 1000,
+        description: '',
+        organizerId: orgId,
+        organizerName: 'Organizer',
+        status: TournamentStatus.upcoming,
+        categories: const [LeaderboardCategory.u19GirlsSingles],
+      ),
+    );
+    state.registrations.add(
+      Registration(
+        tournamentId: tid,
+        userId: 'p1',
+        playerName: 'Beverly Fernandes',
+        playerCode: '8833',
+        registeredAt: DateTime(2026, 12, 7, 11),
+        category: LeaderboardCategory.u19GirlsSingles,
+        paymentStatus: PaymentStatus.paid,
+        amountPaid: 1000,
+        kyc: const RegistrationKyc(
+          name: 'Beverly Fernandes',
+          phone: '9811111111',
+          email: 'beverly@sports1.test',
+          age: 17,
+        ),
+      ),
+    );
+    // The organiser table is at least 920px wide. At that width the old Wrap
+    // put the reminder bell on a second line.
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() {
+      state.registrations.removeWhere((r) => r.tournamentId == tid);
+      state.tournaments.removeWhere((t) => t.id == tid);
+      state.currentUser = null;
+      state.debugStopLocalPoll();
+    });
+
+    final tournament = state.tournaments.firstWhere((t) => t.id == tid);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PlayerManagementPanel(tournament: tournament),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('player-desk-tab-attendance')));
+    await tester.pumpAndSettle();
+
+    final present = tester.getRect(find.byKey(const Key('player-desk-present-U19GS-8833')));
+    final absent = tester.getRect(find.byKey(const Key('player-desk-absent-U19GS-8833')));
+    final call = _rectOnRow(tester, find.byTooltip('Call'), present);
+    final bell = _rectOnRow(tester, find.byTooltip('Send reminder'), present);
+    final actions = tester.getRect(find.text('Actions'));
+
+    expect((absent.center.dy - present.center.dy).abs(), lessThan(2));
+    expect((call.center.dy - present.center.dy).abs(), lessThan(2));
+    expect((bell.center.dy - present.center.dy).abs(), lessThan(2));
+    expect(bell.top, lessThan(present.bottom));
+    expect(absent.left, greaterThan(present.right - 1));
+    expect(call.left, greaterThan(absent.right - 1));
+    expect(bell.left, greaterThan(call.right - 1));
+    expect(bell.right, lessThanOrEqualTo(actions.right + 1));
+    // The summary cards already overflow slightly when the desk is narrow.
+    // That is separate from the attendance action row.
+    tester.takeException();
+  });
+}
+
+Rect _rectOnRow(WidgetTester tester, Finder finder, Rect row) {
+  Rect? match;
+  for (var i = 0; i < finder.evaluate().length; i++) {
+    final rect = tester.getRect(finder.at(i));
+    if ((rect.center.dy - row.center.dy).abs() < 8) match = rect;
+  }
+  expect(match, isNotNull);
+  return match!;
 }

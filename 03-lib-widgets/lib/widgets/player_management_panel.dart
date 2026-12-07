@@ -492,11 +492,11 @@ class _PlayerManagementPanelState extends State<PlayerManagementPanel> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: Row(
         children: [
-          for (final label in labels)
+          for (var i = 0; i < labels.length; i++)
             Expanded(
-              flex: label == '#' ? 1 : 3,
+              flex: _columnFlex(i),
               child: Text(
-                label,
+                labels[i],
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
@@ -507,6 +507,15 @@ class _PlayerManagementPanelState extends State<PlayerManagementPanel> {
         ],
       ),
     );
+  }
+
+  /// Attendance gives the actions column enough room for Present, Absent,
+  /// call, and the reminder bell to stay on one line inside the 920px table.
+  int _columnFlex(int index) {
+    if (index == 0) return 1;
+    if (_tab != PlayerDeskTab.attendance) return 3;
+    const flexes = [1, 3, 2, 2, 4];
+    return flexes[index];
   }
 
   Widget _dataRow(PlayerDeskRow row, int number) {
@@ -555,7 +564,7 @@ class _PlayerManagementPanelState extends State<PlayerManagementPanel> {
         children: [
           for (var i = 0; i < cells.length; i++)
             Expanded(
-              flex: i == 0 ? 1 : 3,
+              flex: _columnFlex(i),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: cells[i],
@@ -713,35 +722,57 @@ class _PlayerManagementPanelState extends State<PlayerManagementPanel> {
 
   Widget _attendanceActions(PlayerDeskRow row) {
     final id = row.entryId;
-    return Wrap(
-      spacing: 6,
-      children: [
-        _actionButton(
-          'Present',
-          const Color(0xFF15803D),
-          Colors.white,
-          () => _mark(row, AttendanceStatus.present),
-          key: Key('player-desk-present-$id'),
-        ),
-        _actionButton(
-          'Absent',
-          Colors.white,
-          const Color(0xFFE11D48),
-          () => _mark(row, AttendanceStatus.absent),
-          border: const Color(0xFFE11D48),
-          key: Key('player-desk-absent-$id'),
-        ),
-        IconButton(
-          tooltip: 'Call',
-          onPressed: () => _call(row.registration),
-          icon: const Icon(Icons.call, size: 18, color: AppColors.brand),
-        ),
-        IconButton(
-          tooltip: 'Send reminder',
-          onPressed: () => _remind(row.registration),
-          icon: const Icon(Icons.notifications_none, size: 18, color: AppColors.brand),
-        ),
-      ],
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _actionButton(
+            'Present',
+            const Color(0xFF15803D),
+            Colors.white,
+            () => _mark(row, AttendanceStatus.present),
+            key: Key('player-desk-present-$id'),
+          ),
+          const SizedBox(width: 6),
+          _actionButton(
+            'Absent',
+            Colors.white,
+            const Color(0xFFE11D48),
+            () => _mark(row, AttendanceStatus.absent),
+            border: const Color(0xFFE11D48),
+            key: Key('player-desk-absent-$id'),
+          ),
+          const SizedBox(width: 4),
+          _deskIconButton(
+            tooltip: 'Call',
+            onPressed: () => _call(row.registration),
+            icon: Icons.call,
+          ),
+          const SizedBox(width: 2),
+          _deskIconButton(
+            tooltip: 'Send reminder',
+            onPressed: () => _remind(row.registration),
+            icon: Icons.notifications_none,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _deskIconButton({
+    required String tooltip,
+    required VoidCallback onPressed,
+    required IconData icon,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 18, color: AppColors.brand),
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 32, height: 32),
     );
   }
 

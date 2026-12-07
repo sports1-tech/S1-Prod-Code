@@ -1293,6 +1293,36 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// Stars shown on Draws & Fixtures. An empty set shows every category chip.
+  /// Returns false when the tournament is not loaded.
+  bool setFixtureStarredCategories(
+    String tournamentId,
+    Set<LeaderboardCategory> starred,
+  ) {
+    final t = tournamentById(tournamentId);
+    if (t == null) return false;
+    final next = [
+      for (final c in t.categories)
+        if (starred.contains(c)) c,
+    ];
+    if (next.length == t.fixtureStarredCategories.length) {
+      var same = true;
+      for (var i = 0; i < next.length; i++) {
+        if (next[i] != t.fixtureStarredCategories[i]) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return true;
+    }
+    t.fixtureStarredCategories
+      ..clear()
+      ..addAll(next);
+    notifyListeners();
+    _publish();
+    return true;
+  }
+
   /// True when seeding edits are locked for a category (fixtures already drawn).
   bool isSeedingLocked(String tournamentId, LeaderboardCategory category) {
     final t = tournamentById(tournamentId);
@@ -6144,6 +6174,21 @@ class AppState extends ChangeNotifier {
     _flushQueuedPublish();
   }
 
+  static List<LeaderboardCategory> _decodeFixtureStars(Object? value) {
+    final known = {
+      for (final category in LeaderboardCategory.values)
+        category.name: category,
+    };
+    final out = <LeaderboardCategory>[];
+    final seen = <LeaderboardCategory>{};
+    for (final raw in _asJsList(value)) {
+      final category = known[raw?.toString()];
+      if (category == null || !seen.add(category)) continue;
+      out.add(category);
+    }
+    return out;
+  }
+
   static Map<String, int> _decodeCategoryFees(Object? value) {
     final map = _stringKeyedMap(value);
     if (map == null) return const {};
@@ -6236,6 +6281,10 @@ class AppState extends ChangeNotifier {
         if (t.venueImageUrls.isNotEmpty) 'venueImageUrls': t.venueImageUrls,
         'payout': t.payout.toJson(),
         'categories': [for (final c in t.categories) c.name],
+        if (t.fixtureStarredCategories.isNotEmpty)
+          'fixtureStarredCategories': [
+            for (final c in t.fixtureStarredCategories) c.name,
+          ],
         'roundRobinLegs': t.roundRobinLegs,
         'groupSize': t.groupSize,
         'advancePerGroup': t.advancePerGroup,
@@ -6338,6 +6387,9 @@ class AppState extends ChangeNotifier {
             for (final e in raw) LeaderboardCategoryX.parse(e.toString()),
           ];
         }(),
+        fixtureStarredCategories: _decodeFixtureStars(
+          m['fixtureStarredCategories'],
+        ),
         roundRobinLegs: (m['roundRobinLegs'] as num?)?.toInt() ?? 1,
         groupSize: (m['groupSize'] as num?)?.toInt() ?? 0,
         advancePerGroup: (m['advancePerGroup'] as num?)?.toInt() ?? 2,
