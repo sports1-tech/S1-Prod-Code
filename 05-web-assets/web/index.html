@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <script>
+    // A phone's back swipe already moves one history entry. Flutter then calls
+    // history.back again while that gesture is settling, so the app jumps two
+    // more screens. Ignore those follow-up backs, and don't add a new history
+    // entry when the address did not change.
+    (function () {
+      var go = history.go.bind(history);
+      var back = history.back.bind(history);
+      var push = history.pushState.bind(history);
+      var replace = history.replaceState.bind(history);
+      var opened = Date.now();
+      var quietUntil = 0;
+      window.addEventListener('popstate', function () {
+        if (Date.now() - opened < 2000) return;
+        quietUntil = Date.now() + 1200;
+      }, true);
+      history.go = function (delta) {
+        if (typeof delta === 'number' && delta < 0 && Date.now() < quietUntil) return;
+        return go(delta);
+      };
+      history.back = function () {
+        if (Date.now() < quietUntil) return;
+        return back();
+      };
+      history.pushState = function (state, title, url) {
+        try {
+          var next = new URL(url || location.href, location.href);
+          if (next.pathname === location.pathname && next.search === location.search) {
+            return replace(state, title, url);
+          }
+        } catch (e) {}
+        return push(state, title, url);
+      };
+    })();
+  </script>
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+  <link rel="preload" as="image" href="splash-logo-dark.webp" fetchpriority="high">
+  <link rel="preload" as="script" href="main.dart.js" fetchpriority="high">
+  <!-- GA4 (production) — captures visits during splash before Flutter boots -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-5KMGT2208H"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-5KMGT2208H', { anonymize_ip: true });
+  </script>
+  <!-- Helps Firebase Auth / Google Identity return cleanly -->
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="google-signin-client_id" content="284403742253-jvoqkbo9k319bldd7dk08044r49ibf1f.apps.googleusercontent.com">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="sports1">
+  <!-- Google Search only uses a square icon whose side is a multiple of 48px.
+       The mark is the S1 logo on black. -->
+  <link rel="icon" href="/favicon.ico?v=9" sizes="48x48">
+  <link rel="shortcut icon" href="/favicon.ico?v=9">
+  <link rel="icon" type="image/png" href="/favicon.png?v=9" sizes="48x48">
+  <link rel="icon" type="image/png" sizes="48x48" href="/icons/s1-favicon-48.png?v=9">
+  <link rel="icon" type="image/png" sizes="96x96" href="/icons/s1-favicon-96.png?v=9">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/s1-favicon-192.png?v=9">
+  <link rel="icon" type="image/png" sizes="512x512" href="/icons/s1-favicon-512.png?v=9">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/s1-apple-touch-icon.png?v=9">
+  <title>Sports1 - Play.Compete.Connect</title>
+  <meta name="description" content="Discover local tournaments across multiple sports, register and pay online, follow live scores, draws and results, and check player rankings on sports1.">
+  <meta name="keywords" content="sports tournaments, tournament registration India, live sports scores, tournament draws, player rankings, host a tournament, badminton, cricket, football, tennis, pickleball, table tennis, sports1">
+  <meta name="robots" content="index, follow">
+  <meta name="google-site-verification" content="jFhmczDpPJxSepfDKEZSgETLjZJAFkvUmO-45qFqvmY" />
+  <meta name="facebook-domain-verification" content="9356fuoi8quugidamwcsj1oodz29t6" />
+  <link rel="canonical" id="sports1-canonical" href="https://sports1.co.in/">
+  <script>
+    (function () {
+      var path = location.pathname || '/';
+      if (path.length > 1 && path.charAt(path.length - 1) === '/') path = path.slice(0, -1);
+      var link = document.getElementById('sports1-canonical');
+      if (link) link.href = 'https://sports1.co.in' + path;
+    })();
+  </script>
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="sports1">
+  <meta property="og:url" content="https://sports1.co.in/">
+  <meta property="og:title" content="sports1 – Sports Tournaments in India, Registration &amp; Live Scores">
+  <meta property="og:description" content="Discover local tournaments across multiple sports, register and pay online, follow live scores, draws and results, and check player rankings on sports1.">
+  <meta property="og:image" content="https://sports1.co.in/icons/s1-favicon-512.png?v=9">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:locale" content="en_IN">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="sports1 – Sports Tournaments in India, Registration &amp; Live Scores">
+  <meta name="twitter:description" content="Discover local tournaments across multiple sports, register and pay online, follow live scores, draws and results, and check player rankings on sports1.">
+  <meta name="twitter:image" content="https://sports1.co.in/icons/s1-favicon-512.png?v=9">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "name": "sports1",
+        "alternateName": "sports1.co.in",
+        "url": "https://sports1.co.in/",
+        "logo": "https://sports1.co.in/icons/s1-favicon-512.png?v=9",
+        "image": "https://sports1.co.in/icons/s1-favicon-512.png?v=9",
+        "description": "Multi-sport tournament platform in India for player registration, online payments, draws, live scoring and rankings."
+      },
+      {
+        "@type": "WebSite",
+        "name": "sports1",
+        "alternateName": ["sports1.co.in"],
+        "url": "https://sports1.co.in/",
+        "inLanguage": "en-IN"
+      }
+    ]
+  }
+  </script>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    body { margin: 0; background: #070D14; }
+    /* Only the hero video should ignore taps. The Google button is an
+       iframe in a platform view; blocking every platform view made that
+       button visible but dead, especially in Safari. */
+    video { pointer-events: none !important; }
+    flt-platform-view iframe,
+    flt-platform-view-slot iframe { pointer-events: auto !important; }
+    video::-webkit-media-controls,
+    video::-webkit-media-controls-enclosure,
+    video::-webkit-media-controls-panel,
+    video::-webkit-media-controls-play-button,
+    video::-webkit-media-controls-start-playback-button,
+    video::-webkit-media-controls-overlay-play-button {
+      display: none !important;
+      -webkit-appearance: none;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    .loading {
+      position: fixed; inset: 0; z-index: 2147483646;
+      display: flex; align-items: center; justify-content: center;
+      width: 100%; height: 100%;
+      height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #FFFFFF;
+      color-scheme: dark;
+      forced-color-adjust: none;
+      -webkit-text-fill-color: #FFFFFF;
+      background: #000000;
+      overflow: hidden;
+      transition: opacity .45s ease;
+      -webkit-transform: translateZ(0);
+      transform: translateZ(0);
+    }
+    .loading::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, .05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, .05) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(55% 50% at 50% 45%, #000 30%, transparent 80%);
+      -webkit-mask-image: radial-gradient(55% 50% at 50% 45%, #000 30%, transparent 80%);
+    }
+    .loading.done { opacity: 0; }
+    .splash-stage {
+      position: relative;
+      z-index: 2;
+      width: min(92vw, 520px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 22px;
+      text-align: center;
+      padding: 0 8px;
+    }
+    .loading .brand {
+      position: relative; z-index: 2;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .loading .logo {
+      display: block;
+      height: clamp(52px, 14vw, 72px); width: auto; max-width: 82vw;
+      /* Keep the white wordmark readable if the browser tries to invert dark pages. */
+      filter: none !important;
+      -webkit-filter: none !important;
+    }
+    .spin {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, .28);
+      border-top-color: #FFFFFF;
+      animation: s1-spin .8s linear infinite;
+      forced-color-adjust: none;
+    }
+    .quote-card {
+      min-height: 9.5em;
+      max-width: 38rem;
+      transition: opacity .28s ease;
+      color: #FFFFFF;
+      -webkit-text-fill-color: #FFFFFF;
+      forced-color-adjust: none;
+    }
+    .quote-card.out { opacity: 0; }
+    .quote-card blockquote {
+      margin: 0;
+      font: 600 clamp(17px, 4.4vw, 22px)/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #FFFFFF !important;
+      -webkit-text-fill-color: #FFFFFF !important;
+      letter-spacing: -.01em;
+      text-shadow: 0 1px 0 rgba(0, 0, 0, .35);
+    }
+    .quote-card blockquote::before,
+    .quote-card blockquote::after {
+      content: none;
+    }
+    .quote-card cite {
+      display: block;
+      margin-top: 14px;
+      font: 700 12px/1.35 system-ui, -apple-system, sans-serif;
+      font-style: normal;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: #D4D4D4 !important;
+      -webkit-text-fill-color: #D4D4D4 !important;
+    }
+    @media (max-width: 600px) {
+      .splash-stage { gap: 26px; }
+      .quote-card { min-height: 8.5em; }
+      .quote-card blockquote {
+        font-size: clamp(18px, 5.2vw, 22px);
+      }
+      .quote-card cite { font-size: 11.5px; }
+    }
+    .loading .after {
+      position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    @keyframes s1-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      .spin { animation: none; border-top-color: #FFFFFF; border-right-color: #FFFFFF; }
+      .quote-card { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="loading" role="status" aria-label="Loading sports1">
+    <div class="splash-stage">
+      <div class="brand">
+        <img class="logo" src="splash-logo-dark.webp" alt="sports1" width="620" height="192" fetchpriority="high">
+      </div>
+      <div class="spin" role="progressbar" aria-label="Loading"></div>
+      <div class="quote-card" id="s1-quote">
+        <blockquote id="s1-quote-text">Champions keep playing until they get it right.</blockquote>
+        <cite id="s1-quote-who">Billie Jean King · Tennis</cite>
+      </div>
+    </div>
+    <div class="after">
+      <h1 class="seo">sports1 – Sports Tournaments in India, Registration &amp; Live Scores</h1>
+      <p>Discover local tournaments across multiple sports, register and pay online, follow live scores, draws and results, and check player rankings. Organisers can host a tournament with online registration, automatic draws and live scoring.</p>
+      <nav class="seo">
+        <a href="/tournaments">Upcoming sports tournaments</a>
+        <a href="/live">Live tournament scores</a>
+        <a href="/leaderboard">Player rankings</a>
+      </nav>
+    </div>
+  </div>
+  <noscript>
+    <h1>sports1 – Sports Tournaments in India, Registration &amp; Live Scores</h1>
+    <p>Find upcoming sports tournaments in India, register and pay online, follow live scores and draws, and check player rankings. Enable JavaScript to use sports1.</p>
+  </noscript>
+  <script>
+    // Flutter's service worker kept serving a stale main.dart.js, so code fixes
+    // appeared to do nothing until it happened to update. Drop any worker that
+    // is already registered from an earlier build.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations()
+        .then(function (regs) { regs.forEach(function (r) { r.unregister(); }); })
+        .catch(function () {});
+    }
+    (function () {
+      var loading = document.querySelector('.loading');
+      if (!loading) return;
+      var finished = false;
+      var minShowMs = 1400;
+      var quoteTimer = 0;
+      (function rotateQuotes() {
+        var quotes = [
+          { t: "Don't count the days. Make the days count.", n: "Muhammad Ali", s: "Boxing" },
+          { t: "I've failed over and over and over again in my life. And that is why I succeed.", n: "Michael Jordan", s: "Basketball" },
+          { t: "A champion is defined not by their wins but by how they can recover when they fall.", n: "Serena Williams", s: "Tennis" },
+          { t: "Success is no accident. It is hard work, perseverance, learning, sacrifice and most of all, love of what you are doing.", n: "Pelé", s: "Football" },
+          { t: "People throw stones at you and you convert them into milestones.", n: "Sachin Tendulkar", s: "Cricket" },
+          { t: "I trained four years to run nine seconds, and people give up when they don't see results in two months.", n: "Usain Bolt", s: "Athletics" },
+          { t: "The moment you give up is the moment you let someone else win.", n: "Kobe Bryant", s: "Basketball" },
+          { t: "You have to fight to reach your dream. You have to sacrifice and work hard for it.", n: "Lionel Messi", s: "Football" },
+          { t: "Champions keep playing until they get it right.", n: "Billie Jean King", s: "Tennis" },
+          { t: "There is no way around the hard work. Embrace it.", n: "Roger Federer", s: "Tennis" },
+          { t: "It is more difficult to stay on top than to get there.", n: "Mia Hamm", s: "Football" },
+          { t: "A life is not important except in the impact it has on other lives.", n: "Jackie Robinson", s: "Baseball" },
+          { t: "The triumph can't be had without the struggle.", n: "Wilma Rudolph", s: "Athletics" },
+          { t: "Process is more important than the result.", n: "MS Dhoni", s: "Cricket" },
+          { t: "Your love makes me strong. Your hate makes me unstoppable.", n: "Cristiano Ronaldo", s: "Football" },
+          { t: "You can't put a limit on anything. The more you dream, the farther you get.", n: "Michael Phelps", s: "Swimming" },
+          { t: "Start where you are. Use what you have. Do what you can.", n: "Arthur Ashe", s: "Tennis" },
+          { t: "It's hard to beat a person who never gives up.", n: "Babe Ruth", s: "Baseball" }
+        ];
+        var card = document.getElementById('s1-quote');
+        var line = document.getElementById('s1-quote-text');
+        var who = document.getElementById('s1-quote-who');
+        if (!card || !line || !who) return;
+        var orderKey = 's1-quote-order';
+        var cursorKey = 's1-quote-cursor';
+        function shuffle(list) {
+          var a = list.slice();
+          for (var i = a.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+          }
+          return a;
+        }
+        function freshOrder(avoid) {
+          var next = shuffle(quotes.map(function (_, i) { return i; }));
+          if (avoid != null && next[0] === avoid && next.length > 1) next.push(next.shift());
+          return next;
+        }
+        var order = null;
+        var cursor = 0;
+        try {
+          order = JSON.parse(sessionStorage.getItem(orderKey) || 'null');
+          cursor = parseInt(sessionStorage.getItem(cursorKey) || '0', 10) || 0;
+        } catch (e) { order = null; }
+        if (!order || order.length !== quotes.length) {
+          order = freshOrder(null);
+          cursor = 0;
+        }
+        if (cursor >= order.length) {
+          order = freshOrder(order[order.length - 1]);
+          cursor = 0;
+        }
+        function paint() {
+          var q = quotes[order[cursor]];
+          line.textContent = q.t;
+          who.textContent = q.n + ' · ' + q.s;
+          try {
+            sessionStorage.setItem(orderKey, JSON.stringify(order));
+            sessionStorage.setItem(cursorKey, String(cursor + 1));
+          } catch (e) {}
+        }
+        paint();
+        quoteTimer = setInterval(function () {
+          if (finished) return;
+          card.classList.add('out');
+          setTimeout(function () {
+            if (finished) return;
+            cursor += 1;
+            if (cursor >= order.length) {
+              order = freshOrder(order[order.length - 1]);
+              cursor = 0;
+            }
+            paint();
+            card.classList.remove('out');
+          }, 280);
+        }, 4200);
+      })();
+      function pinSplash() {
+        if (!loading.parentNode) return;
+        loading.style.zIndex = '2147483646';
+        if (document.body && document.body.lastElementChild !== loading) {
+          document.body.appendChild(loading);
+        }
+      }
+      pinSplash();
+      var pinTimer = setInterval(pinSplash, 180);
+      var started = performance.now();
+      var appReady = false;
+
+      function dismiss() {
+        if (finished) return;
+        finished = true;
+        clearInterval(pinTimer);
+        if (quoteTimer) clearInterval(quoteTimer);
+        loading.classList.add('ready');
+        loading.classList.add('done');
+        setTimeout(function () { if (loading.parentNode) loading.remove(); }, 460);
+      }
+
+      function tryFinish() {
+        if (!appReady || finished) return;
+        var wait = Math.max(0, minShowMs - (performance.now() - started));
+        setTimeout(dismiss, wait);
+      }
+
+      window.addEventListener('flutter-first-frame', function () {
+        appReady = true;
+        tryFinish();
+      });
+      setTimeout(function () {
+        appReady = true;
+        tryFinish();
+      }, 20000);
+    })();
+  </script>
+  <script>
+    // Flutter locks pinch-zoom (user-scalable=no) after boot. Put the accessible
+    // viewport back so low-vision users can zoom.
+    (function () {
+      var wanted = 'width=device-width, initial-scale=1.0, viewport-fit=cover';
+      function fix() {
+        var metas = document.querySelectorAll('meta[name="viewport"]');
+        for (var i = 0; i < metas.length; i++) {
+          var c = metas[i].getAttribute('content') || '';
+          if (/user-scalable\s*=\s*no/i.test(c) || /maximum-scale\s*=\s*[0-4](?:\.0+)?(?:\s|,|$)/i.test(c)) {
+            metas[i].setAttribute('content', wanted);
+          }
+        }
+      }
+      fix();
+      new MutationObserver(fix).observe(document.documentElement, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['content']
+      });
+    })();
+  </script>
+  <script>
+    // Called from Dart [PaymentService] on web with an order created by /api/create-order.
+    // Checkout script loads on the first payment, not on every page.
+    function sports1OpenRazorpay(key, orderId, amountPaise, currency, description, name, email, phone, onSuccess, onFail) {
+      if (typeof Razorpay === 'undefined') {
+        if (window.__sports1RazorpayLoading) {
+          onFail('Razorpay checkout is still loading. Try again in a moment.');
+          return;
+        }
+        window.__sports1RazorpayLoading = true;
+        var s = document.createElement('script');
+        s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        s.onload = function () {
+          window.__sports1RazorpayLoading = false;
+          sports1OpenRazorpay(key, orderId, amountPaise, currency, description, name, email, phone, onSuccess, onFail);
+        };
+        s.onerror = function () {
+          window.__sports1RazorpayLoading = false;
+          onFail('Razorpay checkout could not load. Check your connection and try again.');
+        };
+        document.head.appendChild(s);
+        return;
+      }
+      var options = {
+        key: key,
+        order_id: orderId,
+        amount: amountPaise,
+        currency: currency || 'INR',
+        name: 'sports1',
+        description: description,
+        prefill: { name: name, email: email, contact: phone },
+        theme: { color: '#0D9488' },
+        handler: function (response) {
+          onSuccess(
+            response.razorpay_payment_id || '',
+            response.razorpay_order_id || '',
+            response.razorpay_signature || ''
+          );
+        },
+        modal: {
+          // Razorpay keeps the modal open after a failed attempt so the player can
+          // retry; report the last failure only once they close it.
+          ondismiss: function () { onFail(lastError || 'dismissed'); }
+        }
+      };
+      var lastError = null;
+      try {
+        var rzp = new Razorpay(options);
+        rzp.on('payment.failed', function (r) {
+          lastError = r.error && r.error.description ? r.error.description : 'Payment failed';
+        });
+        rzp.open();
+      } catch (e) {
+        onFail(String(e));
+      }
+    }
+  </script>
+  <script>
+    // The hero video slot lives in Flutter's shadow root, so page CSS cannot
+    // reach it. Keep the slot from taking taps meant for the buttons on top.
+    (function () {
+      var hide = 'video { pointer-events: none !important; }'
+        + 'flt-platform-view iframe, flt-platform-view-slot iframe { pointer-events: auto !important; }'
+        + 'video::-webkit-media-controls, video::-webkit-media-controls-enclosure,'
+        + 'video::-webkit-media-controls-panel, video::-webkit-media-controls-play-button,'
+        + 'video::-webkit-media-controls-start-playback-button,'
+        + 'video::-webkit-media-controls-overlay-play-button { display: none !important; opacity: 0 !important; pointer-events: none !important; }';
+      function passThrough() {
+        var glass = document.querySelector('flt-glass-pane');
+        var root = glass && glass.shadowRoot;
+        if (root && !root.querySelector('#s1-reel-pass')) {
+          var style = document.createElement('style');
+          style.id = 's1-reel-pass';
+          style.textContent = hide;
+          root.appendChild(style);
+        }
+        var videos = document.querySelectorAll('video');
+        if (root) {
+          var inner = root.querySelectorAll('video');
+          videos = Array.prototype.slice.call(videos).concat(Array.prototype.slice.call(inner));
+        }
+        for (var i = 0; i < videos.length; i++) {
+          var v = videos[i];
+          v.muted = true;
+          v.defaultMuted = true;
+          v.loop = true;
+          v.controls = false;
+          v.removeAttribute('controls');
+          v.playsInline = true;
+          v.setAttribute('playsinline', '');
+          if (v.dataset.s1started) continue;
+          var attempt = v.play();
+          if (attempt && attempt.then) {
+            attempt.then(function () { v.dataset.s1started = '1'; }).catch(function () {});
+          }
+        }
+      }
+      setInterval(passThrough, 400);
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
