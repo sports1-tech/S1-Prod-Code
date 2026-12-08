@@ -42,8 +42,8 @@ function prettyDate(value) {
   return when(date.getTime());
 }
 
-function cleanSnippet(value) {
-  let text = String(value || "").replace(/\s+/g, " ").trim();
+function cleanMailBody(value) {
+  let text = String(value || "");
   const charset = text.match(/charset\s*=\s*"[^"]+"\s*/i);
   if (charset && text.indexOf(charset[0]) < 220) {
     text = text.slice(text.indexOf(charset[0]) + charset[0].length);
@@ -52,14 +52,24 @@ function cleanSnippet(value) {
     .replace(/\*\s*\d+\s+FETCH\b[^A-Za-z]*/g, " ")
     .replace(/\bUID\s+\d+\b/gi, " ")
     .replace(/\bBODY\[[^\]]*\](?:<[^>]*>)?(?:\s*\{\d+\})?/gi, " ")
-    .replace(/\bContent-Type\s*:[^;]{0,48};?/gi, " ")
+    .replace(/\bContent-Type\s*:[^;]{0,80};?/gi, " ")
     .replace(/\bContent-Transfer-Encoding\s*:\s*\S+/gi, " ")
     .replace(/\bboundary\s*=\s*"[^"]*"/gi, " ")
     .replace(/multipart\/[\w.+-]+/gi, " ")
     .replace(/\{\d+\}/g, " ")
-    .replace(/\s+/g, " ")
+    // Screenshot attachments show up as JPEG base64 (/9j/…) — drop them.
+    .replace(/data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+/gi, " ")
+    .replace(/\/9j\/[A-Za-z0-9+/=\s]{80,}/g, " ")
+    .replace(/(?:^|\n)(?:[A-Za-z0-9+/]{60,}={0,2}\s*){3,}/g, "\n")
+    .replace(/\b[A-Za-z0-9+/]{200,}={0,2}\b/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
     .trim();
-  return (text || "No message text.").slice(0, 280);
+  if (!text || /^[A-Za-z0-9+/=]{40,}$/.test(text)) {
+    return "No message text (screenshot attached — see image count).";
+  }
+  return text;
 }
 
 export function fixthisPage(state, { header }) {
@@ -92,6 +102,9 @@ export function fixthisPage(state, { header }) {
   };
   const card = (item) => {
     const status = item.status || "open";
+    const entered = Number(item.startedAt)
+      ? `<p class="fix-entered">Entered the automation · ${esc(when(item.startedAt))}</p>`
+      : "";
     return `<article class="fix-card ${status === "done" ? "is-done" : status === "running" ? "is-running" : ""}">
       <div class="fix-card-top">
         ${badgeFor(status)}
@@ -102,7 +115,8 @@ export function fixthisPage(state, { header }) {
       </div>
       <h3>${esc(item.subject || "Fix this")}</h3>
       <p class="fix-meta">${esc(prettyDate(item.date))} · ${esc(images(item.imageCount))}</p>
-      <p class="fix-body">${esc(cleanSnippet(item.snippet))}</p>
+      ${entered}
+      <p class="fix-body">${esc(cleanMailBody(item.body || item.snippet))}</p>
     </article>`;
   };
   const openRows = open.length
