@@ -36,8 +36,54 @@ export function cateredSet(ids) {
   );
 }
 
+export function runningId(entry) {
+  if (entry && typeof entry === "object") return normalizeMailId(entry.id);
+  return normalizeMailId(entry);
+}
+
 export function runningSet(ids) {
-  return new Set((ids || []).map(normalizeMailId).filter(Boolean));
+  return new Set((ids || []).map(runningId).filter(Boolean));
+}
+
+/// One record per mail id. Older saves stored a bare id and have no start time.
+export function runningEntries(entries) {
+  const map = new Map();
+  for (const entry of entries || []) {
+    const id = runningId(entry);
+    if (!id) continue;
+    const startedAt = Number(entry?.startedAt) || 0;
+    const prev = map.get(id);
+    map.set(id, { id, startedAt: startedAt || prev?.startedAt || 0 });
+  }
+  return [...map.values()];
+}
+
+/// Remember the first time this mail entered the automation.
+export function markRunning(entries, id, now) {
+  const key = normalizeMailId(id);
+  const list = runningEntries(entries);
+  if (!key) return list;
+  const current = list.find((entry) => entry.id === key);
+  if (!current) list.push({ id: key, startedAt: now });
+  else if (!current.startedAt) current.startedAt = now;
+  return list;
+}
+
+export function startedAtFor(entries, id) {
+  const key = normalizeMailId(id);
+  const found = runningEntries(entries).find((entry) => entry.id === key);
+  return Number(found?.startedAt) || 0;
+}
+
+/// A mailbox re-check must not wipe the time the automation started.
+export function mergeScannedItem(previous, next, runningStartedAt = 0) {
+  if (!next) return next;
+  const startedAt = Number(next.startedAt) || Number(previous?.startedAt) || Number(runningStartedAt) || 0;
+  const merged = { ...(previous || {}), ...next };
+  if (!next.body && previous?.body) merged.body = previous.body;
+  if (startedAt) merged.startedAt = startedAt;
+  else delete merged.startedAt;
+  return merged;
 }
 
 /// Notices this watch sends. They are not new Fix this requests.
@@ -216,7 +262,7 @@ export async function scanFixThisMail() {
       const rows = await imapCommand(
         sock,
         `F${uid}`,
-        `UID FETCH ${uid} (BODY.PEEK[HEADER.FIELDS (SUBJECT DATE FROM MESSAGE-ID)] BODY.PEEK[TEXT]<0.6000>)`,
+        `UID FETCH ${uid} (BODY.PEEK[HEADER.FIELDS (SUBJECT DATE FROM MESSAGE-ID)] BODY.PEEK[TEXT]<0.20000>)`,
       );
       const blob = rows.join("\n");
       const subject = headerValue(blob, "Subject");
@@ -228,6 +274,7 @@ export async function scanFixThisMail() {
         from: headerValue(blob, "From").slice(0, 120),
         date: headerValue(blob, "Date").slice(0, 80),
         snippet: snippetFrom(blob),
+        body: blob.slice(0, 20000),
         imageCount: imageCount(blob),
         foundAt: Date.now(),
       });
@@ -245,12 +292,16 @@ async function load() {
   const saved = await readKey(KEY, null);
   const state = { ...defaultWatch(), ...(saved || {}) };
   state.catered = [...cateredSet(state.catered)];
-  state.running = [...runningSet(state.running)].filter((id) => !cateredSet(state.catered).has(id));
+  state.running = runningEntries(state.running).filter((entry) => !cateredSet(state.catered).has(entry.id));
   return state;
 }
 
 function withStatus(item, state) {
-  return { ...item, status: mailStatus(item.id, state) };
+  const status = mailStatus(item.id, state);
+  const startedAt = Number(item.startedAt) || startedAtFor(state.running, item.id) || 0;
+  const row = { ...item, status };
+  if (startedAt) row.startedAt = startedAt;
+  return row;
 }
 
 function publicView(state) {
@@ -291,30 +342,42 @@ export async function saveControls({ enabled, intervalMinutes, cateredId, catere
   const nextStatus = status || (cateredId ? (catered === false ? "open" : "done") : "");
   if (id && nextStatus) {
     const done = cateredSet(state.catered);
-    const busy = runningSet(state.running);
+    let records = runningEntries(state.running);
     if (nextStatus === "done") {
       done.add(id);
-      busy.delete(id);
+      records = records.filter((entry) => entry.id !== id);
     } else if (nextStatus === "running") {
-      if (!done.has(id)) busy.add(id);
+      if (!done.has(id)) {
+        records = markRunning(records, id, Date.now());
+        const startedAt = startedAtFor(records, id);
+        state.items = (state.items || []).map((item) =>
+          normalizeMailId(item.id) === id ? mergeScannedItem(item, item, startedAt) : item,
+        );
+      }
     } else if (nextStatus === "open") {
       if (!WORKED_MAIL_IDS.some((known) => normalizeMailId(known) === id)) done.delete(id);
-      busy.delete(id);
+      records = records.filter((entry) => entry.id !== id);
+      state.items = (state.items || []).map((item) => {
+        if (normalizeMailId(item.id) !== id) return item;
+        const copy = { ...item };
+        delete copy.startedAt;
+        return copy;
+      });
     }
     state.catered = [...done].slice(-200);
-    state.running = [...busy].slice(-40);
+    state.running = records.slice(-40);
   } else if (cateredId) {
     const legacy = normalizeMailId(String(cateredId).slice(0, 180));
     const set = cateredSet(state.catered);
-    const busy = runningSet(state.running);
+    let records = runningEntries(state.running);
     if (catered === false && !WORKED_MAIL_IDS.some((known) => normalizeMailId(known) === legacy)) {
       set.delete(legacy);
     } else if (legacy) {
       set.add(legacy);
-      busy.delete(legacy);
+      records = records.filter((entry) => entry.id !== legacy);
     }
     state.catered = [...set].slice(-200);
-    state.running = [...busy].slice(-40);
+    state.running = records.slice(-40);
   }
   await writeKey(KEY, state);
   return publicView(state);
@@ -365,7 +428,9 @@ export async function runCheck() {
     state.catered = [...done].slice(-200);
     const byId = new Map((state.items || []).map((item) => [normalizeMailId(item.id), item]));
     for (const item of found) {
-      if (item.id) byId.set(normalizeMailId(item.id), item);
+      if (!item.id) continue;
+      const key = normalizeMailId(item.id);
+      byId.set(key, mergeScannedItem(byId.get(key), item, startedAtFor(state.running, key)));
     }
     state.items = [...byId.values()]
       .filter((item) => !isOwnNotice(item.subject))
